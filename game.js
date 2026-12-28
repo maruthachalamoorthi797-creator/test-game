@@ -2,9 +2,15 @@
 
 const canvas = document.querySelector("#space");
 const context = canvas.getContext("2d");
+const gameShell = document.querySelector(".game-shell");
 const energyFill = document.querySelector("#energy-fill");
 const energyValue = document.querySelector("#energy-value");
 const energyTrack = document.querySelector(".energy-track");
+const integrityFill = document.querySelector("#integrity-fill");
+const integrityValue = document.querySelector("#integrity-value");
+const integrityTrack = document.querySelector(".integrity-track");
+const deflectCount = document.querySelector("#deflect-count");
+const missionMessage = document.querySelector(".mission-copy");
 const shieldState = document.querySelector("#shield-state");
 const shieldStateLabel = document.querySelector(".shield-state");
 const toggleButton = document.querySelector("#shield-toggle");
@@ -13,11 +19,26 @@ const buttonLabel = document.querySelector("#button-label");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const stars = [];
 const particles = [];
+const impacts = [];
+const movementKeys = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  KeyW: [0, -1],
+  KeyS: [0, 1],
+  KeyA: [-1, 0],
+  KeyD: [1, 0],
+};
 let width = 0;
 let height = 0;
 let pixelRatio = 1;
 let energy = 100;
+let planetIntegrity = 100;
+let deflectedRays = 0;
 let shieldEnabled = true;
+let shieldAnchor = null;
+let draggingShield = false;
 let lastFrame = 0;
 
 function resizeCanvas() {
@@ -32,6 +53,10 @@ function resizeCanvas() {
 
 function randomBetween(min, max) {
   return min + Math.random() * (max - min);
+}
+
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max);
 }
 
 function seedScene() {
@@ -54,7 +79,7 @@ function seedScene() {
     particles.push({
       progress: Math.random(),
       offset: randomBetween(-1, 1),
-      speed: randomBetween(0.035, 0.11),
+      speed: randomBetween(0.08, 0.18),
       size: randomBetween(0.7, 2),
       alpha: randomBetween(0.18, 0.55),
     });
@@ -93,8 +118,118 @@ function getPlanetPosition() {
   };
 }
 
-function drawSun(planet, time) {
-  const sun = { x: width * 1.06, y: height * 0.1, radius: Math.min(width, height) * 0.16 };
+function getSunPosition(planet) {
+  return {
+    x: width * 1.06,
+    y: height * 0.1,
+    radius: Math.min(width, height) * 0.16,
+  };
+}
+
+function getShieldRadius(planet) {
+  return planet.radius * 1.62;
+}
+
+function getShieldPosition(planet) {
+  if (!shieldAnchor) {
+    return { x: planet.x, y: planet.y };
+  }
+
+  const radius = getShieldRadius(planet);
+  const minX = Math.min(radius, width / 2);
+  const minY = Math.min(radius, height / 2);
+  return {
+    x: clamp(shieldAnchor.x * width, minX, width - minX),
+    y: clamp(shieldAnchor.y * height, minY, height - minY),
+  };
+}
+
+function setShieldPosition(x, y, planet) {
+  const radius = getShieldRadius(planet);
+  const minX = Math.min(radius, width / 2);
+  const minY = Math.min(radius, height / 2);
+  shieldAnchor = {
+    x: clamp(x, minX, width - minX) / width,
+    y: clamp(y, minY, height - minY) / height,
+  };
+}
+
+function getParticlePosition(particle, progress, planet, sun) {
+  return {
+    x: sun.x + (planet.x - sun.x) * progress,
+    y: sun.y + (planet.y - sun.y) * progress + particle.offset * height * 0.11,
+  };
+}
+
+function segmentIntersectsCircle(start, end, center, radius) {
+  const deltaX = end.x - start.x;
+  const deltaY = end.y - start.y;
+  const lengthSquared = deltaX * deltaX + deltaY * deltaY;
+  const progress = lengthSquared === 0
+    ? 0
+    : clamp(((center.x - start.x) * deltaX + (center.y - start.y) * deltaY) / lengthSquared, 0, 1);
+  const nearestX = start.x + deltaX * progress;
+  const nearestY = start.y + deltaY * progress;
+  const distanceX = center.x - nearestX;
+  const distanceY = center.y - nearestY;
+  return distanceX * distanceX + distanceY * distanceY <= radius * radius;
+}
+
+function resetParticle(particle) {
+  particle.progress = 0;
+  particle.offset = randomBetween(-1, 1);
+}
+
+function addImpact(position, type) {
+  impacts.push({ x: position.x, y: position.y, age: 0, type });
+}
+
+function updateSolarParticles(delta, planet) {
+  const sun = getSunPosition(planet);
+  const shieldPosition = getShieldPosition(planet);
+  const shieldRadius = getShieldRadius(planet);
+  const motionScale = reducedMotion ? 0.25 : 1;
+
+  for (const particle of particles) {
+    const previousProgress = particle.progress;
+    let nextProgress = previousProgress + particle.speed * 0.0006 * delta * motionScale;
+    let segmentStartProgress = previousProgress;
+
+    if (nextProgress >= 1) {
+      nextProgress %= 1;
+      segmentStartProgress = nextProgress;
+      particle.offset = randomBetween(-1, 1);
+    }
+
+    particle.progress = nextProgress;
+    const start = getParticlePosition(particle, segmentStartProgress, planet, sun);
+    const end = getParticlePosition(particle, nextProgress, planet, sun);
+
+    if (shieldEnabled && segmentIntersectsCircle(start, end, shieldPosition, shieldRadius + particle.size)) {
+      addImpact(end, "shield");
+      deflectedRays += 1;
+      energy = Math.max(0, energy - 0.08);
+      if (energy === 0) {
+        shieldEnabled = false;
+        updateShieldControls();
+      }
+      resetParticle(particle);
+      continue;
+    }
+
+    if (planetIntegrity > 0 && segmentIntersectsCircle(start, end, planet, planet.radius + particle.size)) {
+      addImpact(end, "planet");
+      planetIntegrity = Math.max(0, planetIntegrity - 5);
+      missionMessage.textContent = planetIntegrity === 0
+        ? "Planet integrity depleted. Reposition the shield to stop incoming solar flares."
+        : `Solar impact detected. Planet integrity: ${planetIntegrity}%.`;
+      resetParticle(particle);
+    }
+  }
+}
+
+function drawSun(planet) {
+  const sun = getSunPosition(planet);
   const halo = context.createRadialGradient(sun.x, sun.y, sun.radius * 0.25, sun.x, sun.y, sun.radius * 2.5);
   halo.addColorStop(0, "rgba(255, 190, 122, 0.18)");
   halo.addColorStop(1, "rgba(255, 146, 104, 0)");
@@ -115,13 +250,9 @@ function drawSun(planet, time) {
   context.fill();
 
   for (const particle of particles) {
-    if (!reducedMotion) {
-      particle.progress = (particle.progress + particle.speed * 0.0004 * (time - lastFrame)) % 1;
-    }
-    const x = sun.x + (planet.x - sun.x) * particle.progress;
-    const y = sun.y + (planet.y - sun.y) * particle.progress + particle.offset * height * 0.11;
+    const position = getParticlePosition(particle, particle.progress, planet, sun);
     context.beginPath();
-    context.arc(x, y, particle.size, 0, Math.PI * 2);
+    context.arc(position.x, position.y, particle.size, 0, Math.PI * 2);
     context.fillStyle = `rgba(255, 187, 142, ${particle.alpha * (0.3 + particle.progress * 0.7)})`;
     context.fill();
   }
@@ -136,10 +267,51 @@ function drawSun(planet, time) {
   context.fill();
 }
 
-function drawPlanet(planet, time) {
-  const { x, y, radius } = planet;
+function drawImpacts(delta) {
+  for (let index = impacts.length - 1; index >= 0; index -= 1) {
+    const impact = impacts[index];
+    impact.age += delta;
+    const progress = impact.age / 420;
+    if (progress >= 1) {
+      impacts.splice(index, 1);
+      continue;
+    }
+
+    const color = impact.type === "shield" ? "113, 213, 255" : "255, 165, 111";
+    context.beginPath();
+    context.arc(impact.x, impact.y, 3 + progress * 12, 0, Math.PI * 2);
+    context.strokeStyle = `rgba(${color}, ${1 - progress})`;
+    context.lineWidth = 1.5;
+    context.stroke();
+  }
+}
+
+function drawShield(position, radius, time) {
   const pulse = reducedMotion ? 1 : 1 + Math.sin(time * 0.0015) * 0.012;
-  const shieldRadius = radius * 1.62 * pulse;
+  const visualRadius = radius * pulse;
+
+  if (shieldEnabled) {
+    const shieldGlow = context.createRadialGradient(position.x, position.y, radius * 0.7, position.x, position.y, visualRadius * 1.12);
+    shieldGlow.addColorStop(0, "rgba(105, 194, 255, 0)");
+    shieldGlow.addColorStop(0.78, "rgba(105, 194, 255, 0.06)");
+    shieldGlow.addColorStop(1, "rgba(105, 194, 255, 0)");
+    context.beginPath();
+    context.arc(position.x, position.y, visualRadius * 1.12, 0, Math.PI * 2);
+    context.fillStyle = shieldGlow;
+    context.fill();
+  }
+
+  context.beginPath();
+  context.arc(position.x, position.y, visualRadius, 0, Math.PI * 2);
+  context.strokeStyle = shieldEnabled ? "rgba(130, 198, 255, 0.8)" : "rgba(144, 162, 195, 0.38)";
+  context.lineWidth = 1.2;
+  context.setLineDash(shieldEnabled ? [3, 7] : [2, 8]);
+  context.stroke();
+  context.setLineDash([]);
+}
+
+function drawPlanet(planet) {
+  const { x, y, radius } = planet;
 
   context.save();
   context.translate(x, y);
@@ -150,25 +322,6 @@ function drawPlanet(planet, time) {
   context.lineWidth = 1;
   context.stroke();
   context.restore();
-
-  if (shieldEnabled) {
-    const shieldGlow = context.createRadialGradient(x, y, radius * 0.94, x, y, shieldRadius * 1.12);
-    shieldGlow.addColorStop(0, "rgba(105, 194, 255, 0)");
-    shieldGlow.addColorStop(0.78, "rgba(105, 194, 255, 0.035)");
-    shieldGlow.addColorStop(1, "rgba(105, 194, 255, 0)");
-    context.beginPath();
-    context.arc(x, y, shieldRadius * 1.12, 0, Math.PI * 2);
-    context.fillStyle = shieldGlow;
-    context.fill();
-
-    context.beginPath();
-    context.arc(x, y, shieldRadius, 0, Math.PI * 2);
-    context.strokeStyle = "rgba(130, 198, 255, 0.72)";
-    context.lineWidth = 1.2;
-    context.setLineDash([3, 7]);
-    context.stroke();
-    context.setLineDash([]);
-  }
 
   const planetGradient = context.createLinearGradient(x - radius, y - radius * 0.8, x + radius, y + radius);
   planetGradient.addColorStop(0, "#71d9e7");
@@ -195,20 +348,9 @@ function drawPlanet(planet, time) {
   context.restore();
 }
 
-function render(time) {
-  const delta = lastFrame ? Math.min(time - lastFrame, 50) : 0;
-  drawBackground(time);
-  const planet = getPlanetPosition();
-  drawSun(planet, time);
-  drawPlanet(planet, time);
-  updateEnergy(delta);
-  lastFrame = time;
-  window.requestAnimationFrame(render);
-}
-
 function updateEnergy(delta) {
   if (shieldEnabled) {
-    energy = Math.max(0, energy - delta * 0.0018);
+    energy = Math.max(0, energy - delta * 0.00065);
     if (energy === 0) {
       shieldEnabled = false;
       updateShieldControls();
@@ -221,6 +363,14 @@ function updateEnergy(delta) {
   energyFill.style.width = `${energy}%`;
   energyValue.textContent = `${roundedEnergy}%`;
   energyTrack.setAttribute("aria-valuenow", String(roundedEnergy));
+}
+
+function updatePlanetIntegrity() {
+  const roundedIntegrity = Math.round(planetIntegrity);
+  integrityFill.style.width = `${planetIntegrity}%`;
+  integrityValue.textContent = `${roundedIntegrity}%`;
+  integrityTrack.setAttribute("aria-valuenow", String(roundedIntegrity));
+  deflectCount.textContent = String(deflectedRays).padStart(2, "0");
 }
 
 function updateShieldControls() {
@@ -238,17 +388,86 @@ function toggleShield() {
   updateShieldControls();
 }
 
+function moveShieldToPointer(event) {
+  const bounds = canvas.getBoundingClientRect();
+  const planet = getPlanetPosition();
+  setShieldPosition(event.clientX - bounds.left, event.clientY - bounds.top, planet);
+}
+
+function moveShieldBy(horizontal, vertical) {
+  const planet = getPlanetPosition();
+  const position = getShieldPosition(planet);
+  const step = Math.max(10, Math.min(width, height) * 0.025);
+  setShieldPosition(position.x + horizontal * step, position.y + vertical * step, planet);
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+  moveShieldToPointer(event);
+  draggingShield = true;
+  gameShell.classList.add("is-dragging");
+  canvas.setPointerCapture(event.pointerId);
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  if (draggingShield) {
+    moveShieldToPointer(event);
+  }
+});
+
+function stopDraggingShield() {
+  draggingShield = false;
+  gameShell.classList.remove("is-dragging");
+}
+
+canvas.addEventListener("pointerup", stopDraggingShield);
+canvas.addEventListener("pointercancel", stopDraggingShield);
+canvas.addEventListener("lostpointercapture", stopDraggingShield);
+
 toggleButton.addEventListener("click", toggleShield);
 window.addEventListener("keydown", (event) => {
-  if (event.code === "Space" && !event.repeat && event.target !== toggleButton) {
+  const target = event.target;
+  const targetElement = target instanceof Element ? target : null;
+  if (targetElement && targetElement.closest("input, textarea, select, [contenteditable='true']")) {
+    return;
+  }
+
+  const focusedControl = targetElement && targetElement.closest("button, a");
+  if (event.code === "Space" && !event.repeat && !focusedControl) {
     event.preventDefault();
     toggleShield();
+    return;
+  }
+
+  const movement = movementKeys[event.code];
+  if (movement) {
+    event.preventDefault();
+    moveShieldBy(movement[0], movement[1]);
   }
 });
 window.addEventListener("resize", () => {
   resizeCanvas();
   seedScene();
 });
+
+function render(time) {
+  const delta = lastFrame ? Math.min(time - lastFrame, 50) : 0;
+  const planet = getPlanetPosition();
+  const shieldPosition = getShieldPosition(planet);
+  updateEnergy(delta);
+  updateSolarParticles(delta, planet);
+  drawBackground(time);
+  drawSun(planet);
+  drawImpacts(delta);
+  drawShield(shieldPosition, getShieldRadius(planet), time);
+  drawPlanet(planet);
+  updatePlanetIntegrity();
+  lastFrame = time;
+  window.requestAnimationFrame(render);
+}
 
 resizeCanvas();
 seedScene();

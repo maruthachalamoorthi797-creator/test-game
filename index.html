@@ -10,7 +10,7 @@
   </head>
   <body>
     <main class="game-shell" aria-label="Solar Shield game">
-      <canvas id="space" aria-label="A planet protected by a solar shield"></canvas>
+      <canvas id="space" aria-label="Interactive space field. Drag or use arrow keys or WASD to position the solar shield."></canvas>
 
       <header class="top-bar">
         <a class="brand" href="#" aria-label="Solar Shield home">
@@ -23,7 +23,7 @@
       <section class="mission-card" aria-label="Mission status">
         <p class="eyebrow">MISSION 01 <span>·</span> DEFEND</p>
         <h1>Protect the<br /><span>blue planet.</span></h1>
-        <p class="mission-copy">Solar activity detected. Keep the shield online to protect the planet.</p>
+        <p class="mission-copy">Drag across space to reposition the shield. Deflect solar flares before they reach the planet.</p>
 
         <div class="shield-readout">
           <div class="readout-heading">
@@ -34,6 +34,17 @@
             <div id="energy-fill" class="energy-fill"></div>
           </div>
           <div class="shield-state"><span id="state-dot" class="state-dot"></span><span id="shield-state">SHIELD ACTIVE</span></div>
+        </div>
+
+        <div class="planet-readout">
+          <div class="readout-heading">
+            <span>PLANET INTEGRITY</span>
+            <span id="integrity-value">100%</span>
+          </div>
+          <div class="integrity-track" role="progressbar" aria-label="Planet integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div id="integrity-fill" class="integrity-fill"></div>
+          </div>
+          <div class="impact-count">RAYS DEFLECTED <span id="deflect-count">0</span></div>
         </div>
 
         <button id="shield-toggle" class="shield-button" type="button">
@@ -47,7 +58,7 @@
 
       <footer class="bottom-bar">
         <span>FLIGHT SYSTEMS <span class="system-ok">● NOMINAL</span></span>
-        <span class="controls-hint">PRESS <kbd>SPACE</kbd> TO TOGGLE SHIELD</span>
+        <span class="controls-hint">DRAG / WASD / ARROWS TO MOVE <span>·</span> <kbd>SPACE</kbd> TO TOGGLE</span>
       </footer>
     </main>
   </body>
