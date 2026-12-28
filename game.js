@@ -2,6 +2,8 @@
 
 const canvas = document.querySelector("#space");
 const context = canvas.getContext("2d");
+const backgroundCanvas = document.createElement("canvas");
+const backgroundContext = backgroundCanvas.getContext("2d");
 const gameShell = document.querySelector(".game-shell");
 const energyFill = document.querySelector("#energy-fill");
 const energyValue = document.querySelector("#energy-value");
@@ -89,6 +91,7 @@ const movementKeys = {
 let width = 0;
 let height = 0;
 let pixelRatio = 1;
+let resizePending = false;
 let energy = 100;
 let stationIntegrity = 100;
 let deflectedRays = 0;
@@ -140,6 +143,36 @@ function randomBetween(min, max) {
 
 function clamp(value, min, max) {
   return Math.min(Math.max(value, min), max);
+}
+
+function cacheBackground() {
+  backgroundCanvas.width = Math.max(1, Math.ceil(width));
+  backgroundCanvas.height = Math.max(1, Math.ceil(height));
+
+  const gradient = backgroundContext.createLinearGradient(0, 0, width, height);
+  gradient.addColorStop(0, "#080d1d");
+  gradient.addColorStop(0.58, "#0b1125");
+  gradient.addColorStop(1, "#11152e");
+  backgroundContext.fillStyle = gradient;
+  backgroundContext.fillRect(0, 0, width, height);
+
+  for (const cloud of [
+    { x: width * 0.2, y: height * 0.78, radius: width * 0.46, color: "57, 82, 169", alpha: 0.1 },
+    { x: width * 0.77, y: height * 0.34, radius: width * 0.4, color: "145, 69, 134", alpha: 0.075 },
+    { x: width * 0.47, y: height * 0.22, radius: width * 0.31, color: "35, 123, 151", alpha: 0.065 },
+  ]) {
+    const nebula = backgroundContext.createRadialGradient(cloud.x, cloud.y, 0, cloud.x, cloud.y, cloud.radius);
+    nebula.addColorStop(0, `rgba(${cloud.color}, ${cloud.alpha})`);
+    nebula.addColorStop(1, `rgba(${cloud.color}, 0)`);
+    backgroundContext.fillStyle = nebula;
+    backgroundContext.fillRect(cloud.x - cloud.radius, cloud.y - cloud.radius, cloud.radius * 2, cloud.radius * 2);
+  }
+
+  const glow = backgroundContext.createRadialGradient(width * 0.73, height * 0.49, 0, width * 0.73, height * 0.49, width * 0.49);
+  glow.addColorStop(0, "rgba(63, 96, 179, 0.19)");
+  glow.addColorStop(1, "rgba(28, 43, 91, 0)");
+  backgroundContext.fillStyle = glow;
+  backgroundContext.fillRect(0, 0, width, height);
 }
 
 function updateSoundToggle() {
@@ -317,33 +350,12 @@ function seedScene() {
       alpha: randomBetween(0.18, 0.55),
     });
   }
+
+  cacheBackground();
 }
 
 function drawBackground(time) {
-  const gradient = context.createLinearGradient(0, 0, width, height);
-  gradient.addColorStop(0, "#080d1d");
-  gradient.addColorStop(0.58, "#0b1125");
-  gradient.addColorStop(1, "#11152e");
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, width, height);
-
-  for (const cloud of [
-    { x: width * 0.2, y: height * 0.78, radius: width * 0.46, color: "57, 82, 169", alpha: 0.1 },
-    { x: width * 0.77, y: height * 0.34, radius: width * 0.4, color: "145, 69, 134", alpha: 0.075 },
-    { x: width * 0.47, y: height * 0.22, radius: width * 0.31, color: "35, 123, 151", alpha: 0.065 },
-  ]) {
-    const nebula = context.createRadialGradient(cloud.x, cloud.y, 0, cloud.x, cloud.y, cloud.radius);
-    nebula.addColorStop(0, `rgba(${cloud.color}, ${cloud.alpha})`);
-    nebula.addColorStop(1, `rgba(${cloud.color}, 0)`);
-    context.fillStyle = nebula;
-    context.fillRect(cloud.x - cloud.radius, cloud.y - cloud.radius, cloud.radius * 2, cloud.radius * 2);
-  }
-
-  const glow = context.createRadialGradient(width * 0.73, height * 0.49, 0, width * 0.73, height * 0.49, width * 0.49);
-  glow.addColorStop(0, "rgba(63, 96, 179, 0.19)");
-  glow.addColorStop(1, "rgba(28, 43, 91, 0)");
-  context.fillStyle = glow;
-  context.fillRect(0, 0, width, height);
+  context.drawImage(backgroundCanvas, 0, 0, width, height);
 
   for (const star of stars) {
     const twinkle = reducedMotion ? 0.72 : 0.55 + Math.sin(time * star.speed + star.phase) * 0.3;
@@ -1390,8 +1402,18 @@ window.addEventListener("keydown", (event) => {
   }
 });
 window.addEventListener("resize", () => {
-  resizeCanvas();
-  seedScene();
+  if (resizePending) {
+    return;
+  }
+
+  resizePending = true;
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      resizePending = false;
+      resizeCanvas();
+      seedScene();
+    });
+  });
 });
 
 function render(time) {
