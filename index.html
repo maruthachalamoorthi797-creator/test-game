@@ -10,7 +10,7 @@
   </head>
   <body>
     <main class="game-shell" aria-label="Solar Shield game">
-      <canvas id="space" aria-label="Solar bursts threaten HELIOS-1. Drag or use arrow keys or WASD to position the shield."></canvas>
+      <canvas id="space" tabindex="0" aria-label="Solar bursts threaten HELIOS-1. Drag or use arrow keys or WASD to position the shield."></canvas>
 
       <header class="top-bar">
         <a class="brand" href="#" aria-label="Solar Shield home">
@@ -68,11 +68,14 @@
           </div>
         </div>
 
-        <button id="shield-toggle" class="shield-button" type="button">
-          <span class="button-icon" aria-hidden="true">◉</span>
-          <span id="button-label">Shield online</span>
-          <span class="button-key">SPACE</span>
-        </button>
+        <div class="mission-actions">
+          <button id="shield-toggle" class="shield-button" type="button">
+            <span class="button-icon" aria-hidden="true">◉</span>
+            <span id="button-label">Shield online</span>
+            <span class="button-key">SPACE</span>
+          </button>
+          <button id="pause-toggle" class="pause-button" type="button" aria-label="Pause defense" title="Pause (P)" hidden>Ⅱ</button>
+        </div>
       </section>
 
       <div class="station-label"><span class="label-line"></span><span>HELIOS-1</span><small>ORBITAL STATION</small></div>
@@ -80,9 +83,13 @@
       <footer class="bottom-bar">
         <span>FLIGHT SYSTEMS <span class="system-ok">● NOMINAL</span></span>
         <span class="controls-hint">DRAG / WASD / ARROWS TO MOVE <span>·</span> <kbd>SPACE</kbd> TO TOGGLE</span>
+        <button id="sound-toggle" class="sound-toggle" type="button" aria-label="Mute sound" aria-pressed="true">
+          <span aria-hidden="true">♪</span>
+          <span id="sound-label">SOUND ON</span>
+        </button>
       </footer>
 
-      <section id="tutorial-overlay" class="tutorial-overlay" aria-label="Shield training tutorial">
+      <section id="tutorial-overlay" class="tutorial-overlay" aria-label="Shield training tutorial" hidden>
         <div class="tutorial-panel">
           <p id="tutorial-progress" class="tutorial-progress">TRAINING PROTOCOL <span>01 / 04</span></p>
           <h2 id="tutorial-title">Welcome to HELIOS-1.</h2>
@@ -105,7 +112,73 @@
             <span>BLOCKED <b id="failure-blocked">00</b></span>
             <span>DAMAGE <b id="failure-damage">00</b></span>
           </div>
-          <button id="restart-defense" class="tutorial-next" type="button">Restart defense</button>
+          <div class="state-actions">
+            <button id="restart-defense" class="tutorial-next" type="button">Restart defense</button>
+            <button id="failure-menu" class="tutorial-back" type="button">Main menu</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="main-menu" class="screen-overlay menu-overlay" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+        <div class="screen-panel menu-panel">
+          <p class="tutorial-progress">HELIOS-1 DEFENSE SYSTEM</p>
+          <h2 id="menu-title">SOLAR SHIELD</h2>
+          <p class="tutorial-copy">Position your shield, intercept competing solar bursts, and keep the orbital station online.</p>
+          <p class="menu-objective">SURVIVE 10 BURSTS TO WIN</p>
+          <button id="menu-start" class="tutorial-next menu-primary" type="button">Start defense</button>
+          <div class="state-actions">
+            <button id="menu-tutorial" class="tutorial-back" type="button">Training</button>
+            <button id="menu-controls" class="tutorial-back" type="button">Controls</button>
+          </div>
+          <button id="menu-sound-toggle" class="sound-toggle menu-sound-toggle" type="button" aria-label="Mute sound" aria-pressed="true">
+            <span aria-hidden="true">♪</span>
+            <span id="menu-sound-label">SOUND ON</span>
+          </button>
+        </div>
+      </section>
+
+      <section id="pause-overlay" class="screen-overlay state-overlay" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+        <div class="screen-panel state-panel">
+          <p class="tutorial-progress">DEFENSE PAUSED</p>
+          <h2 id="pause-title">Take a breath.</h2>
+          <p class="tutorial-copy">Your timer, score, shield energy, and incoming bursts are paused.</p>
+          <button id="resume-game" class="tutorial-next menu-primary" type="button">Resume defense</button>
+          <div class="state-actions">
+            <button id="pause-restart" class="tutorial-back" type="button">Restart</button>
+            <button id="pause-controls" class="tutorial-back" type="button">Controls</button>
+            <button id="pause-menu" class="tutorial-back" type="button">Main menu</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="victory-overlay" class="screen-overlay state-overlay" role="dialog" aria-modal="true" aria-labelledby="victory-title" hidden>
+        <div class="screen-panel state-panel">
+          <p class="tutorial-progress">MISSION COMPLETE · 10 BURSTS SURVIVED</p>
+          <h2 id="victory-title">HELIOS-1 is safe.</h2>
+          <p class="tutorial-copy">You defended the station through all ten solar bursts.</p>
+          <div class="failure-stats">
+            <span>SCORE <b id="victory-score">000000</b></span>
+            <span>TIME <b id="victory-time">00:00</b></span>
+            <span>LEVEL <b id="victory-level">01</b></span>
+          </div>
+          <div class="state-actions">
+            <button id="victory-restart" class="tutorial-next" type="button">Play again</button>
+            <button id="victory-menu" class="tutorial-back" type="button">Main menu</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="controls-overlay" class="screen-overlay state-overlay controls-overlay" role="dialog" aria-modal="true" aria-labelledby="controls-title" hidden>
+        <div class="screen-panel state-panel">
+          <p class="tutorial-progress">FLIGHT MANUAL · QUICK CONTROLS</p>
+          <h2 id="controls-title">Shield controls</h2>
+          <ul class="controls-list">
+            <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or arrow keys <span>Move the shield</span></li>
+            <li>Drag or tap the space field <span>Place the shield</span></li>
+            <li><kbd>SPACE</kbd> <span>Toggle shield power</span></li>
+            <li><kbd>P</kbd> or <kbd>ESC</kbd> <span>Pause / resume defense</span></li>
+          </ul>
+          <button id="controls-close" class="tutorial-next menu-primary" type="button">Back</button>
         </div>
       </section>
     </main>
