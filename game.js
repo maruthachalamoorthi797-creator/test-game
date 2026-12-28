@@ -17,6 +17,13 @@ const shieldState = document.querySelector("#shield-state");
 const shieldStateLabel = document.querySelector(".shield-state");
 const toggleButton = document.querySelector("#shield-toggle");
 const buttonLabel = document.querySelector("#button-label");
+const tutorialOverlay = document.querySelector("#tutorial-overlay");
+const tutorialProgress = document.querySelector("#tutorial-progress");
+const tutorialTitle = document.querySelector("#tutorial-title");
+const tutorialCopy = document.querySelector("#tutorial-copy");
+const tutorialBack = document.querySelector("#tutorial-back");
+const tutorialNext = document.querySelector("#tutorial-next");
+const tutorialSkip = document.querySelector("#tutorial-skip");
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const stars = [];
@@ -50,6 +57,10 @@ let draggingShield = false;
 let lastFrame = 0;
 let burstNumber = 0;
 let burstTimer = 2200;
+let tutorialStep = 0;
+let tutorialPractice = false;
+let gameStarted = false;
+let tutorialDeflections = 0;
 
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
@@ -198,6 +209,98 @@ function addImpact(position, type) {
   impacts.push({ x: position.x, y: position.y, age: 0, type });
 }
 
+function setTutorialStep(step) {
+  tutorialStep = step;
+  tutorialOverlay.hidden = false;
+  tutorialBack.hidden = step !== 1;
+  tutorialSkip.hidden = step === 3;
+  tutorialNext.disabled = false;
+
+  if (step === 0) {
+    tutorialProgress.innerHTML = 'TRAINING PROTOCOL <span>01 / 04 · CONTROLS</span>';
+    tutorialTitle.textContent = "Welcome to HELIOS-1.";
+    tutorialCopy.textContent = "Move the shield with WASD or the arrow keys. Drag or tap the space field to place it, and press Space to switch it on or off.";
+    tutorialNext.textContent = "Continue";
+    burstStatus.textContent = "TUTORIAL / HELIOS-1";
+    burstCountdown.textContent = "PAUSED";
+    return;
+  }
+
+  if (step === 1) {
+    tutorialProgress.innerHTML = 'TRAINING PROTOCOL <span>02 / 04 · POSITIONING</span>';
+    tutorialTitle.textContent = "Place the shield.";
+    tutorialCopy.textContent = "Keep the shield ring centered around HELIOS-1. Solar bursts arrive from the upper-right; move the field into their path while keeping the station inside it.";
+    tutorialNext.textContent = "Start practice";
+    return;
+  }
+
+  if (step === 2) {
+    tutorialProgress.innerHTML = 'TRAINING PROTOCOL <span>03 / 04 · PRACTICE</span>';
+    tutorialTitle.textContent = "Intercept a small burst.";
+    tutorialCopy.textContent = `A slow stream is inbound. Keep the shield active and intercept 3 hazards (${tutorialDeflections}/3). Missed practice hits do not damage the station.`;
+    tutorialNext.textContent = `Deflect hazards (${tutorialDeflections}/3)`;
+    tutorialNext.disabled = true;
+    burstStatus.textContent = "TRAINING / STREAM";
+    burstCountdown.textContent = "PRACTICE";
+    return;
+  }
+
+  tutorialProgress.innerHTML = 'TRAINING PROTOCOL <span>COMPLETE</span>';
+  tutorialTitle.textContent = "HELIOS-1 is protected.";
+  tutorialCopy.textContent = "You intercepted the practice burst. Live defense cycles through stream, fan, and spiral attacks; missed hazards damage station integrity.";
+  tutorialNext.textContent = "Start full defense";
+  burstStatus.textContent = "TRAINING COMPLETE";
+  burstCountdown.textContent = "READY";
+}
+
+function spawnPracticeHazard(index) {
+  const planet = getPlanetPosition();
+  const station = getStationPosition(planet);
+  const spread = (index - 1.5) / 3;
+  const originScale = Math.min(width, height) * 0.015;
+  hazards.push({
+    pattern: "STREAM",
+    progress: randomBetween(0.28, 0.36),
+    targetOffset: spread * station.radius * 0.45,
+    originX: spread * originScale,
+    originY: randomBetween(-originScale, originScale),
+    phase: 0,
+    orbitRadius: 0,
+    speed: randomBetween(0.00015, 0.00018),
+    size: 3.5,
+    alpha: 0.95,
+  });
+}
+
+function startTutorialPractice() {
+  hazards.length = 0;
+  tutorialPractice = true;
+  tutorialDeflections = 0;
+  missionMessage.textContent = "Training stream inbound. Keep the shield over HELIOS-1.";
+  setTutorialStep(2);
+  for (let index = 0; index < 4; index += 1) {
+    spawnPracticeHazard(index);
+  }
+}
+
+function completeTutorialPractice() {
+  tutorialPractice = false;
+  hazards.length = 0;
+  setTutorialStep(3);
+}
+
+function startFullDefense() {
+  tutorialPractice = false;
+  gameStarted = true;
+  hazards.length = 0;
+  burstNumber = 0;
+  burstTimer = 2200;
+  missionMessage.textContent = "Solar bursts are approaching. Reposition the shield to protect HELIOS-1.";
+  burstStatus.textContent = "BURST SCANNING";
+  burstCountdown.textContent = "T-02";
+  tutorialOverlay.hidden = true;
+}
+
 function updateSolarParticles(delta) {
   const motionScale = reducedMotion ? 0.25 : 1;
 
@@ -263,13 +366,14 @@ function spawnSolarBurst() {
   burstTimer = Math.max(2400, 5200 - burstNumber * 180);
 }
 
-function updateSolarBurst(delta, station) {
-  burstTimer -= delta;
-  if (burstTimer <= 0) {
-    spawnSolarBurst();
+function updateSolarBurst(delta, station, training = false) {
+  if (!training) {
+    burstTimer -= delta;
+    if (burstTimer <= 0) {
+      spawnSolarBurst();
+    }
+    burstCountdown.textContent = `T-${String(Math.ceil(burstTimer / 1000)).padStart(2, "0")}`;
   }
-
-  burstCountdown.textContent = `T-${String(Math.ceil(burstTimer / 1000)).padStart(2, "0")}`;
 
   const sun = getSunPosition();
   const shieldPosition = getShieldPosition(getPlanetPosition());
@@ -277,6 +381,10 @@ function updateSolarBurst(delta, station) {
   const motionScale = reducedMotion ? 0.5 : 1;
 
   for (let index = hazards.length - 1; index >= 0; index -= 1) {
+    if (training && tutorialDeflections >= 3) {
+      break;
+    }
+
     const hazard = hazards[index];
     const previousProgress = hazard.progress;
     hazard.progress = Math.min(1, hazard.progress + hazard.speed * delta * motionScale);
@@ -291,11 +399,25 @@ function updateSolarBurst(delta, station) {
         shieldEnabled = false;
         updateShieldControls();
       }
+      if (training) {
+        tutorialDeflections += 1;
+        tutorialCopy.textContent = `Good interception. Keep the shield over HELIOS-1 (${tutorialDeflections}/3 hazards deflected).`;
+        tutorialNext.textContent = `Deflect hazards (${tutorialDeflections}/3)`;
+        tutorialNext.disabled = tutorialDeflections < 3;
+      }
       hazards.splice(index, 1);
       continue;
     }
 
-    if (stationIntegrity > 0 && segmentIntersectsCircle(start, end, station, station.radius + hazard.size)) {
+    if (training && segmentIntersectsCircle(start, end, station, station.radius + hazard.size)) {
+      addImpact(end, "station");
+      tutorialCopy.textContent = "A practice flare reached the station. Move the shield into its path and keep it active.";
+      hazards.splice(index, 1);
+      spawnPracticeHazard(Math.floor(Math.random() * 4));
+      continue;
+    }
+
+    if (!training && stationIntegrity > 0 && segmentIntersectsCircle(start, end, station, station.radius + hazard.size)) {
       addImpact(end, "station");
       stationIntegrity = Math.max(0, stationIntegrity - 6);
       missionMessage.textContent = stationIntegrity === 0
@@ -308,6 +430,10 @@ function updateSolarBurst(delta, station) {
     if (hazard.progress >= 1) {
       hazards.splice(index, 1);
     }
+  }
+
+  if (training && tutorialDeflections >= 3) {
+    completeTutorialPractice();
   }
 }
 
@@ -557,6 +683,24 @@ function moveShieldBy(horizontal, vertical) {
   setShieldPosition(position.x + horizontal * step, position.y + vertical * step, planet);
 }
 
+tutorialNext.addEventListener("click", () => {
+  if (tutorialStep === 0) {
+    setTutorialStep(1);
+  } else if (tutorialStep === 1) {
+    startTutorialPractice();
+  } else if (tutorialStep === 3) {
+    startFullDefense();
+  }
+});
+
+tutorialBack.addEventListener("click", () => {
+  if (tutorialStep === 1) {
+    setTutorialStep(0);
+  }
+});
+
+tutorialSkip.addEventListener("click", startFullDefense);
+
 canvas.addEventListener("pointerdown", (event) => {
   if (event.button !== 0) {
     return;
@@ -614,9 +758,11 @@ function render(time) {
   const planet = getPlanetPosition();
   const station = getStationPosition(planet);
   const shieldPosition = getShieldPosition(planet);
-  updateEnergy(delta);
   updateSolarParticles(delta);
-  updateSolarBurst(delta, station);
+  if (gameStarted || tutorialPractice) {
+    updateEnergy(delta);
+    updateSolarBurst(delta, station, tutorialPractice);
+  }
   drawBackground(time);
   drawSun(station);
   drawHazards(station);
@@ -632,4 +778,5 @@ function render(time) {
 resizeCanvas();
 seedScene();
 updateShieldControls();
+setTutorialStep(0);
 window.requestAnimationFrame(render);

@@ -310,6 +310,118 @@ h1 span {
   font-size: 8px;
 }
 
+.tutorial-overlay {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: clamp(20px, 6vw, 80px);
+  background: linear-gradient(90deg, rgba(8, 13, 29, 0.35), rgba(8, 13, 29, 0) 72%);
+  pointer-events: none;
+}
+
+.tutorial-overlay[hidden] {
+  display: none;
+}
+
+.tutorial-panel {
+  width: min(420px, calc(100vw - 40px));
+  padding: 25px;
+  border: 1px solid rgba(140, 173, 238, 0.3);
+  border-radius: 8px;
+  background: rgba(11, 18, 39, 0.97);
+  box-shadow: 0 16px 60px rgba(0, 0, 0, 0.38);
+  pointer-events: auto;
+}
+
+.tutorial-progress {
+  margin: 0 0 14px;
+  color: #7daaff;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+}
+
+.tutorial-progress span {
+  margin-left: 8px;
+  color: #8795b2;
+}
+
+.tutorial-panel h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.04em;
+}
+
+.tutorial-copy {
+  min-height: 54px;
+  margin: 11px 0 20px;
+  color: #a0adc7;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.tutorial-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.tutorial-actions button,
+.tutorial-skip {
+  border: 0;
+  cursor: pointer;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.tutorial-next,
+.tutorial-back {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 4px;
+}
+
+.tutorial-next {
+  border: 1px solid rgba(135, 182, 255, 0.65) !important;
+  color: #eff5ff;
+  background: rgba(80, 130, 210, 0.3);
+}
+
+.tutorial-next:disabled {
+  border-color: rgba(135, 153, 187, 0.25) !important;
+  color: #7785a5;
+  cursor: not-allowed;
+}
+
+.tutorial-back {
+  border: 1px solid rgba(140, 173, 238, 0.2) !important;
+  color: #a6b4cf;
+  background: transparent;
+}
+
+.tutorial-actions button:focus-visible,
+.tutorial-skip:focus-visible {
+  outline: 2px solid #8bb8ff;
+  outline-offset: 3px;
+}
+
+.tutorial-skip {
+  display: block;
+  margin: 13px 0 0 auto;
+  padding: 4px 0;
+  color: #7f8ba5;
+  background: transparent;
+}
+
+.tutorial-skip:hover {
+  color: #c7d5f3;
+}
+
 .station-label {
   position: absolute;
   top: 38%;
@@ -390,6 +502,18 @@ kbd {
   .bottom-bar {
     height: 52px;
     font-size: 7px;
+  }
+
+  .tutorial-overlay {
+    justify-content: center;
+    padding: 16px;
+    padding-bottom: 70px;
+    background: linear-gradient(180deg, rgba(8, 13, 29, 0.05), rgba(8, 13, 29, 0.36));
+  }
+
+  .tutorial-panel {
+    width: min(420px, 100%);
+    padding: 21px;
   }
 }
 
