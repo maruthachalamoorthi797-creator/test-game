@@ -9,9 +9,12 @@ const energyTrack = document.querySelector(".energy-track");
 const integrityFill = document.querySelector("#integrity-fill");
 const integrityValue = document.querySelector("#integrity-value");
 const integrityTrack = document.querySelector(".integrity-track");
+const hazardsLaunchedValue = document.querySelector("#hazards-launched");
 const deflectCount = document.querySelector("#deflect-count");
+const stationHitCount = document.querySelector("#station-hit-count");
 const burstStatus = document.querySelector("#burst-status");
 const burstCountdown = document.querySelector("#burst-countdown");
+const flightStatus = document.querySelector(".system-ok");
 const missionMessage = document.querySelector(".mission-copy");
 const shieldState = document.querySelector("#shield-state");
 const shieldStateLabel = document.querySelector(".shield-state");
@@ -24,6 +27,12 @@ const tutorialCopy = document.querySelector("#tutorial-copy");
 const tutorialBack = document.querySelector("#tutorial-back");
 const tutorialNext = document.querySelector("#tutorial-next");
 const tutorialSkip = document.querySelector("#tutorial-skip");
+const failureOverlay = document.querySelector("#station-failure");
+const failureCopy = document.querySelector("#failure-copy");
+const failureWave = document.querySelector("#failure-wave");
+const failureBlocked = document.querySelector("#failure-blocked");
+const failureDamage = document.querySelector("#failure-damage");
+const restartButton = document.querySelector("#restart-defense");
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const stars = [];
@@ -51,6 +60,9 @@ let pixelRatio = 1;
 let energy = 100;
 let stationIntegrity = 100;
 let deflectedRays = 0;
+let hazardsLaunched = 0;
+let stationHits = 0;
+let stationDamageTaken = 0;
 let shieldEnabled = true;
 let shieldAnchor = null;
 let draggingShield = false;
@@ -61,6 +73,7 @@ let tutorialStep = 0;
 let tutorialPractice = false;
 let gameStarted = false;
 let tutorialDeflections = 0;
+let stationFailed = false;
 
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
@@ -270,6 +283,7 @@ function spawnPracticeHazard(index) {
     size: 3.5,
     alpha: 0.95,
   });
+  hazardsLaunched += 1;
 }
 
 function startTutorialPractice() {
@@ -290,6 +304,17 @@ function completeTutorialPractice() {
 }
 
 function startFullDefense() {
+  stationIntegrity = 100;
+  energy = 100;
+  shieldEnabled = true;
+  deflectedRays = 0;
+  hazardsLaunched = 0;
+  stationHits = 0;
+  stationDamageTaken = 0;
+  stationFailed = false;
+  toggleButton.disabled = false;
+  flightStatus.classList.remove("system-failed");
+  flightStatus.textContent = "● NOMINAL";
   tutorialPractice = false;
   gameStarted = true;
   hazards.length = 0;
@@ -299,6 +324,38 @@ function startFullDefense() {
   burstStatus.textContent = "BURST SCANNING";
   burstCountdown.textContent = "T-02";
   tutorialOverlay.hidden = true;
+  failureOverlay.hidden = true;
+  updateShieldControls();
+  updateStationIntegrity();
+}
+
+function failStation() {
+  if (stationFailed) {
+    return;
+  }
+
+  stationFailed = true;
+  toggleButton.disabled = true;
+  flightStatus.classList.add("system-failed");
+  flightStatus.textContent = "● STATION LOST";
+  gameStarted = false;
+  tutorialPractice = false;
+  hazards.length = 0;
+  tutorialOverlay.hidden = true;
+  burstStatus.textContent = "STATION LOST";
+  burstCountdown.textContent = "FAILED";
+  failureCopy.textContent = `HELIOS-1 sustained ${Math.round(stationDamageTaken)}% damage across ${stationHits} impacts.`;
+  failureWave.textContent = String(burstNumber).padStart(2, "0");
+  failureBlocked.textContent = String(deflectedRays).padStart(2, "0");
+  failureDamage.textContent = `${Math.round(stationDamageTaken)}%`;
+  failureOverlay.hidden = false;
+  restartButton.focus();
+}
+
+function restartDefense() {
+  shieldAnchor = null;
+  startFullDefense();
+  toggleButton.focus();
 }
 
 function updateSolarParticles(delta) {
@@ -392,6 +449,7 @@ function spawnSolarBurst() {
         size: randomBetween(2.5, pattern.name === "SPIRAL" ? 4.5 : 3.8),
         alpha: randomBetween(0.72, 1),
       });
+      hazardsLaunched += 1;
     }
   }
 
@@ -422,6 +480,7 @@ function updateSolarBurst(delta, station, training = false) {
     hazard.progress = Math.min(1, hazard.progress + hazard.speed * delta * motionScale);
     const start = getHazardPosition(hazard, previousProgress, station, sun);
     const end = getHazardPosition(hazard, hazard.progress, station, sun);
+    const stationHitRadius = station.radius * 2 + hazard.size;
 
     if (shieldEnabled && segmentIntersectsCircle(start, end, shieldPosition, shieldRadius + hazard.size)) {
       addImpact(end, "shield");
@@ -442,7 +501,7 @@ function updateSolarBurst(delta, station, training = false) {
       continue;
     }
 
-    if (training && segmentIntersectsCircle(start, end, station, station.radius + hazard.size)) {
+    if (training && segmentIntersectsCircle(start, end, station, stationHitRadius)) {
       addImpact(end, "station");
       tutorialCopy.textContent = "A practice flare reached the station. Move the shield into its path and keep it active.";
       hazards.splice(index, 1);
@@ -450,13 +509,20 @@ function updateSolarBurst(delta, station, training = false) {
       continue;
     }
 
-    if (!training && stationIntegrity > 0 && segmentIntersectsCircle(start, end, station, station.radius + hazard.size)) {
+    if (!training && stationIntegrity > 0 && segmentIntersectsCircle(start, end, station, stationHitRadius)) {
       addImpact(end, "station");
-      stationIntegrity = Math.max(0, stationIntegrity - 6);
+      const damage = Math.min(stationIntegrity, 6);
+      stationIntegrity -= damage;
+      stationHits += 1;
+      stationDamageTaken += damage;
       missionMessage.textContent = stationIntegrity === 0
-        ? "HELIOS-1 is critically damaged. Reposition the shield to intercept incoming bursts."
+        ? "HELIOS-1 has lost all integrity."
         : `Solar burst impact. HELIOS-1 integrity: ${stationIntegrity}%.`;
       hazards.splice(index, 1);
+      if (stationIntegrity === 0) {
+        failStation();
+        break;
+      }
       continue;
     }
 
@@ -685,7 +751,9 @@ function updateStationIntegrity() {
   integrityValue.textContent = `${roundedIntegrity}%`;
   integrityTrack.setAttribute("aria-valuenow", String(roundedIntegrity));
   integrityFill.classList.toggle("damaged", stationIntegrity <= 40);
+  hazardsLaunchedValue.textContent = String(hazardsLaunched).padStart(2, "0");
   deflectCount.textContent = String(deflectedRays).padStart(2, "0");
+  stationHitCount.textContent = String(stationHits).padStart(2, "0");
 }
 
 function updateShieldControls() {
@@ -696,7 +764,7 @@ function updateShieldControls() {
 }
 
 function toggleShield() {
-  if (!shieldEnabled && energy < 10) {
+  if (stationFailed || (!shieldEnabled && energy < 10)) {
     return;
   }
   shieldEnabled = !shieldEnabled;
@@ -704,12 +772,18 @@ function toggleShield() {
 }
 
 function moveShieldToPointer(event) {
+  if (stationFailed) {
+    return;
+  }
   const bounds = canvas.getBoundingClientRect();
   const planet = getPlanetPosition();
   setShieldPosition(event.clientX - bounds.left, event.clientY - bounds.top, planet);
 }
 
 function moveShieldBy(horizontal, vertical) {
+  if (stationFailed) {
+    return;
+  }
   const planet = getPlanetPosition();
   const position = getShieldPosition(planet);
   const step = Math.max(12, Math.min(width, height) * 0.035);
@@ -733,6 +807,7 @@ tutorialBack.addEventListener("click", () => {
 });
 
 tutorialSkip.addEventListener("click", startFullDefense);
+restartButton.addEventListener("click", restartDefense);
 
 canvas.addEventListener("pointerdown", (event) => {
   if (event.button !== 0) {

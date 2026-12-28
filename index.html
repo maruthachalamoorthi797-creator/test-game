@@ -44,7 +44,11 @@
           <div class="integrity-track" role="progressbar" aria-label="Station integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
             <div id="integrity-fill" class="integrity-fill"></div>
           </div>
-          <div class="impact-count">HAZARDS DEFLECTED <span id="deflect-count">0</span></div>
+          <div class="impact-count">
+            <span>LAUNCHED <b id="hazards-launched">00</b></span>
+            <span>BLOCKED <b id="deflect-count">00</b></span>
+            <span>HITS <b id="station-hit-count">00</b></span>
+          </div>
         </div>
 
         <button id="shield-toggle" class="shield-button" type="button">
@@ -71,6 +75,20 @@
             <button id="tutorial-next" class="tutorial-next" type="button">Continue</button>
           </div>
           <button id="tutorial-skip" class="tutorial-skip" type="button">Skip tutorial</button>
+        </div>
+      </section>
+
+      <section id="station-failure" class="failure-overlay" role="dialog" aria-modal="true" aria-labelledby="failure-title" hidden>
+        <div class="failure-panel">
+          <p class="tutorial-progress">MISSION FAILURE <span>HELIOS-1</span></p>
+          <h2 id="failure-title">Station integrity lost.</h2>
+          <p id="failure-copy" class="tutorial-copy">The station can no longer withstand incoming solar bursts.</p>
+          <div class="failure-stats">
+            <span>WAVE <b id="failure-wave">00</b></span>
+            <span>BLOCKED <b id="failure-blocked">00</b></span>
+            <span>DAMAGE <b id="failure-damage">00</b></span>
+          </div>
+          <button id="restart-defense" class="tutorial-next" type="button">Restart defense</button>
         </div>
       </section>
     </main>
