@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080d1d" />
+    <title>Solar Shield</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell" aria-label="Solar Shield game">
+      <canvas id="space" aria-label="A planet protected by a solar shield"></canvas>
+
+      <header class="top-bar">
+        <a class="brand" href="#" aria-label="Solar Shield home">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>SOLAR<span class="brand-light">SHIELD</span></span>
+        </a>
+        <div class="sector-label"><span class="live-dot"></span> SECTOR 01 <span class="separator">/</span> SOL SYSTEM</div>
+      </header>
+
+      <section class="mission-card" aria-label="Mission status">
+        <p class="eyebrow">MISSION 01 <span>·</span> DEFEND</p>
+        <h1>Protect the<br /><span>blue planet.</span></h1>
+        <p class="mission-copy">Solar activity detected. Keep the shield online to protect the planet.</p>
+
+        <div class="shield-readout">
+          <div class="readout-heading">
+            <span>SHIELD ENERGY</span>
+            <span id="energy-value">100%</span>
+          </div>
+          <div class="energy-track" role="progressbar" aria-label="Shield energy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+            <div id="energy-fill" class="energy-fill"></div>
+          </div>
+          <div class="shield-state"><span id="state-dot" class="state-dot"></span><span id="shield-state">SHIELD ACTIVE</span></div>
+        </div>
+
+        <button id="shield-toggle" class="shield-button" type="button">
+          <span class="button-icon" aria-hidden="true">◉</span>
+          <span id="button-label">Shield online</span>
+          <span class="button-key">SPACE</span>
+        </button>
+      </section>
+
+      <div class="planet-label"><span class="label-line"></span><span>KEPLER-186F</span><small>HABITABLE ZONE</small></div>
+
+      <footer class="bottom-bar">
+        <span>FLIGHT SYSTEMS <span class="system-ok">● NOMINAL</span></span>
+        <span class="controls-hint">PRESS <kbd>SPACE</kbd> TO TOGGLE SHIELD</span>
+      </footer>
+    </main>
+  </body>
+</html>
