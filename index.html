@@ -17,6 +17,23 @@
           <span class="brand-mark" aria-hidden="true">✦</span>
           <span>SOLAR<span class="brand-light">SHIELD</span></span>
         </a>
+        <div class="game-stats" aria-label="Game statistics">
+          <div class="game-stat level-stat">
+            <span class="stat-label">LEVEL</span>
+            <strong id="level-value" class="stat-value">01</strong>
+            <div id="level-meter" class="level-meter" role="progressbar" aria-label="Wave progress through level" aria-valuemin="0" aria-valuemax="3" aria-valuenow="0">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+          <div class="game-stat">
+            <span class="stat-label">SCORE</span>
+            <strong id="score-value" class="stat-value">000000</strong>
+          </div>
+          <div class="game-stat">
+            <span class="stat-label">TIME</span>
+            <strong id="timer-value" class="stat-value">00:00</strong>
+          </div>
+        </div>
         <div class="sector-label"><span class="live-dot"></span><span id="burst-status">BURST SCANNING</span><span id="burst-countdown">T-02</span></div>
       </header>
 
@@ -38,10 +55,10 @@
 
         <div class="station-readout">
           <div class="readout-heading">
-            <span>STATION INTEGRITY</span>
+            <span>STATION HEALTH</span>
             <span id="integrity-value">100%</span>
           </div>
-          <div class="integrity-track" role="progressbar" aria-label="Station integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <div class="integrity-track" role="progressbar" aria-label="Station health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
             <div id="integrity-fill" class="integrity-fill"></div>
           </div>
           <div class="impact-count">

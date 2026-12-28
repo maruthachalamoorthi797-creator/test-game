@@ -15,6 +15,11 @@ const stationHitCount = document.querySelector("#station-hit-count");
 const burstStatus = document.querySelector("#burst-status");
 const burstCountdown = document.querySelector("#burst-countdown");
 const flightStatus = document.querySelector(".system-ok");
+const scoreValue = document.querySelector("#score-value");
+const timerValue = document.querySelector("#timer-value");
+const levelValue = document.querySelector("#level-value");
+const levelMeter = document.querySelector("#level-meter");
+const levelSegments = Array.from(levelMeter.children);
 const missionMessage = document.querySelector(".mission-copy");
 const shieldState = document.querySelector("#shield-state");
 const shieldStateLabel = document.querySelector(".shield-state");
@@ -63,6 +68,8 @@ let deflectedRays = 0;
 let hazardsLaunched = 0;
 let stationHits = 0;
 let stationDamageTaken = 0;
+let score = 0;
+let elapsedGameTime = 0;
 let shieldEnabled = true;
 let shieldAnchor = null;
 let draggingShield = false;
@@ -311,6 +318,8 @@ function startFullDefense() {
   hazardsLaunched = 0;
   stationHits = 0;
   stationDamageTaken = 0;
+  score = 0;
+  elapsedGameTime = 0;
   stationFailed = false;
   toggleButton.disabled = false;
   flightStatus.classList.remove("system-failed");
@@ -327,6 +336,7 @@ function startFullDefense() {
   failureOverlay.hidden = true;
   updateShieldControls();
   updateStationIntegrity();
+  updateGameStats(0);
 }
 
 function failStation() {
@@ -496,6 +506,8 @@ function updateSolarBurst(delta, station, training = false) {
         tutorialCopy.textContent = `Good interception. Keep the shield over HELIOS-1 (${tutorialDeflections}/3 hazards deflected).`;
         tutorialNext.textContent = `Deflect hazards (${tutorialDeflections}/3)`;
         tutorialNext.disabled = tutorialDeflections < 3;
+      } else {
+        score += 100 + wavePressure * 10;
       }
       hazards.splice(index, 1);
       continue;
@@ -729,6 +741,7 @@ function drawStation(station) {
 }
 
 function updateEnergy(delta) {
+  const previousEnergy = energy;
   if (shieldEnabled) {
     energy = Math.max(0, energy - delta * 0.00065);
     if (energy === 0) {
@@ -737,6 +750,9 @@ function updateEnergy(delta) {
     }
   } else {
     energy = Math.min(100, energy + delta * 0.0011);
+    if (energy === 100 && previousEnergy < 100) {
+      updateShieldControls();
+    }
   }
 
   const roundedEnergy = Math.round(energy);
@@ -756,8 +772,34 @@ function updateStationIntegrity() {
   stationHitCount.textContent = String(stationHits).padStart(2, "0");
 }
 
+function updateGameStats(delta) {
+  if (gameStarted) {
+    elapsedGameTime += delta;
+    score += delta * 0.01;
+  }
+
+  const totalSeconds = Math.floor(elapsedGameTime / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  const completedWaves = Math.max(0, burstNumber - 1);
+  const level = Math.floor(completedWaves / 3) + 1;
+  const levelProgress = burstNumber === 0 ? 0 : (completedWaves % 3) + 1;
+
+  scoreValue.textContent = Math.floor(score).toString().padStart(6, "0");
+  timerValue.textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  levelValue.textContent = String(level).padStart(2, "0");
+  levelMeter.setAttribute("aria-valuenow", String(levelProgress));
+  for (const [index, segment] of levelSegments.entries()) {
+    segment.classList.toggle("filled", index < levelProgress);
+  }
+}
+
 function updateShieldControls() {
-  shieldState.textContent = shieldEnabled ? "SHIELD ACTIVE" : "SHIELD RECHARGING";
+  shieldState.textContent = shieldEnabled
+    ? "SHIELD ACTIVE"
+    : energy < 100
+      ? "SHIELD RECHARGING"
+      : "SHIELD OFFLINE";
   shieldStateLabel.classList.toggle("offline", !shieldEnabled);
   buttonLabel.textContent = shieldEnabled ? "Shield online" : "Shield offline";
   toggleButton.setAttribute("aria-pressed", String(shieldEnabled));
@@ -871,6 +913,7 @@ function render(time) {
     updateEnergy(delta);
     updateSolarBurst(delta, station, tutorialPractice);
   }
+  updateGameStats(delta);
   drawBackground(time);
   drawSun(station);
   drawHazards(station);

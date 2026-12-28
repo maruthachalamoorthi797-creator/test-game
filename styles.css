@@ -103,6 +103,53 @@ a {
   font-weight: 500;
 }
 
+.game-stats {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 28px);
+  margin: 0 auto;
+}
+
+.game-stat {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  column-gap: 6px;
+  row-gap: 3px;
+  font-family: "DM Mono", monospace;
+  letter-spacing: 0.1em;
+}
+
+.stat-label {
+  color: #7585a4;
+  font-size: 8px;
+}
+
+.stat-value {
+  color: #e1eaff;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.level-meter {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 3px;
+  width: 54px;
+}
+
+.level-meter span {
+  height: 2px;
+  flex: 1;
+  border-radius: 2px;
+  background: rgba(150, 172, 219, 0.2);
+}
+
+.level-meter span.filled {
+  background: #77b2ff;
+  box-shadow: 0 0 7px rgba(119, 178, 255, 0.55);
+}
+
 .sector-label,
 .eyebrow,
 .readout-heading,
@@ -547,11 +594,39 @@ kbd {
 
 @media (max-width: 700px) {
   .top-bar {
-    height: 72px;
+    height: 86px;
+    align-items: flex-start;
+    padding-top: 16px;
+  }
+
+  .brand {
+    gap: 8px;
+    font-size: 10px;
+    letter-spacing: 0.12em;
   }
 
   .sector-label {
     font-size: 8px;
+    align-self: flex-start;
+    margin-top: 8px;
+  }
+
+  .game-stats {
+    position: absolute;
+    right: 0;
+    bottom: 8px;
+    left: 0;
+    justify-content: center;
+    gap: clamp(12px, 5vw, 22px);
+    margin: 0;
+  }
+
+  .stat-label {
+    font-size: 7px;
+  }
+
+  .level-meter {
+    width: 42px;
   }
 
   .mission-card {
@@ -588,6 +663,37 @@ kbd {
 
   .controls-hint {
     display: none;
+  }
+
+  .game-stats {
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .game-stat {
+    column-gap: 3px;
+  }
+}
+
+@media (max-width: 360px) {
+  .game-stats {
+    gap: 5px;
+  }
+
+  .brand > span:last-child {
+    display: none;
+  }
+
+  .stat-label {
+    font-size: 6px;
+  }
+
+  .stat-value {
+    font-size: 8px;
+  }
+
+  .level-meter {
+    width: 34px;
   }
 }
 
