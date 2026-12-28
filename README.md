@@ -11,5 +11,5 @@ Open `index.html` in a modern browser. No build step or dependencies are require
 - Drag (or tap) the space field, or use `WASD` / arrow keys, to position the shield around HELIOS-1. Placement stays relative when resized.
 - Press `Space` or click **Shield online/offline** to toggle the shield.
 - Shield energy recharges while the shield is offline. It needs at least 10% energy to reactivate.
-- Intercept incoming solar bursts to protect station integrity. Burst patterns cycle through stream, fan, and spiral attacks.
+- Intercept incoming solar bursts to protect station integrity. Later waves combine stream, fan, and spiral patterns, increase hazard counts and speed, and arrive closer together.
 - A guided tutorial explains the controls, shield placement, and a safe practice burst. It can be skipped at any step.

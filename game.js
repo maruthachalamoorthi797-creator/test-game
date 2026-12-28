@@ -247,7 +247,7 @@ function setTutorialStep(step) {
 
   tutorialProgress.innerHTML = 'TRAINING PROTOCOL <span>COMPLETE</span>';
   tutorialTitle.textContent = "HELIOS-1 is protected.";
-  tutorialCopy.textContent = "You intercepted the practice burst. Live defense cycles through stream, fan, and spiral attacks; missed hazards damage station integrity.";
+  tutorialCopy.textContent = "You intercepted the practice burst. Later waves combine stream, fan, and spiral attacks, arrive faster, and deal damage when they hit the station.";
   tutorialNext.textContent = "Start full defense";
   burstStatus.textContent = "TRAINING COMPLETE";
   burstCountdown.textContent = "READY";
@@ -336,34 +336,66 @@ function getHazardPosition(hazard, progress, station, sun) {
   };
 }
 
-function spawnSolarBurst() {
-  burstNumber += 1;
-  const pattern = burstPatterns[(burstNumber - 1) % burstPatterns.length];
-  const planet = getPlanetPosition();
-  const station = getStationPosition(planet);
-  const shieldRadius = getShieldRadius(planet);
+function getBurstPatternPlan(waveNumber) {
+  const difficulty = waveNumber - 1;
+  const primaryIndex = (waveNumber - 1) % burstPatterns.length;
+  const primary = burstPatterns[primaryIndex];
+  const groups = [{
+    pattern: primary,
+    count: Math.min(18, primary.count + Math.floor(difficulty * 0.75)),
+  }];
 
-  burstStatus.textContent = `BURST ${String(burstNumber).padStart(2, "0")} / ${pattern.name}`;
-
-  for (let index = 0; index < pattern.count; index += 1) {
-    const spread = pattern.count === 1 ? 0 : (index / (pattern.count - 1)) * 2 - 1;
-    const targetScale = pattern.name === "FAN" ? 2.4 : pattern.name === "STREAM" ? 0.35 : 0.12;
-    const originScale = Math.min(width, height) * 0.025;
-    hazards.push({
-      pattern: pattern.name,
-      progress: randomBetween(0, 0.035) + (index / pattern.count) * 0.045,
-      targetOffset: spread * shieldRadius * targetScale,
-      originX: spread * originScale,
-      originY: randomBetween(-originScale, originScale),
-      phase: (index / pattern.count) * Math.PI * 2,
-      orbitRadius: shieldRadius * 1.8,
-      speed: randomBetween(0.00009, 0.00013),
-      size: randomBetween(2.5, pattern.name === "SPIRAL" ? 4.5 : 3.8),
-      alpha: randomBetween(0.72, 1),
+  if (waveNumber >= 3) {
+    groups.push({
+      pattern: burstPatterns[(primaryIndex + 1) % burstPatterns.length],
+      count: Math.min(10, 4 + Math.floor((waveNumber - 3) * 0.55)),
     });
   }
 
-  burstTimer = Math.max(2400, 5200 - burstNumber * 180);
+  if (waveNumber >= 7) {
+    groups.push({
+      pattern: burstPatterns[(primaryIndex + 2) % burstPatterns.length],
+      count: Math.min(6, 3 + Math.floor((waveNumber - 7) * 0.35)),
+    });
+  }
+
+  return {
+    groups,
+    speedMultiplier: 1 + Math.min(difficulty, 12) * 0.055,
+  };
+}
+
+function spawnSolarBurst() {
+  burstNumber += 1;
+  const plan = getBurstPatternPlan(burstNumber);
+  const planet = getPlanetPosition();
+  const shieldRadius = getShieldRadius(planet);
+  const patternNames = plan.groups.map((group) => group.pattern.name).join(" + ");
+
+  burstStatus.textContent = `BURST ${String(burstNumber).padStart(2, "0")} / ${patternNames}`;
+
+  for (const group of plan.groups) {
+    const pattern = group.pattern;
+    for (let index = 0; index < group.count; index += 1) {
+      const spread = group.count === 1 ? 0 : (index / (group.count - 1)) * 2 - 1;
+      const targetScale = pattern.name === "FAN" ? 2.4 : pattern.name === "STREAM" ? 0.35 : 0.12;
+      const originScale = Math.min(width, height) * 0.025;
+      hazards.push({
+        pattern: pattern.name,
+        progress: randomBetween(0, 0.035) + (index / group.count) * 0.045,
+        targetOffset: spread * shieldRadius * targetScale,
+        originX: spread * originScale,
+        originY: randomBetween(-originScale, originScale),
+        phase: (index / group.count) * Math.PI * 2,
+        orbitRadius: shieldRadius * 1.8,
+        speed: randomBetween(0.00009, 0.00013) * plan.speedMultiplier,
+        size: randomBetween(2.5, pattern.name === "SPIRAL" ? 4.5 : 3.8),
+        alpha: randomBetween(0.72, 1),
+      });
+    }
+  }
+
+  burstTimer = Math.max(2400, 5200 - burstNumber * 220);
 }
 
 function updateSolarBurst(delta, station, training = false) {
@@ -394,7 +426,8 @@ function updateSolarBurst(delta, station, training = false) {
     if (shieldEnabled && segmentIntersectsCircle(start, end, shieldPosition, shieldRadius + hazard.size)) {
       addImpact(end, "shield");
       deflectedRays += 1;
-      energy = Math.max(0, energy - 0.2);
+      const wavePressure = Math.min(Math.max(0, burstNumber - 1), 10);
+      energy = Math.max(0, energy - 0.2 - wavePressure * 0.025);
       if (energy === 0) {
         shieldEnabled = false;
         updateShieldControls();
@@ -679,7 +712,7 @@ function moveShieldToPointer(event) {
 function moveShieldBy(horizontal, vertical) {
   const planet = getPlanetPosition();
   const position = getShieldPosition(planet);
-  const step = Math.max(10, Math.min(width, height) * 0.025);
+  const step = Math.max(12, Math.min(width, height) * 0.035);
   setShieldPosition(position.x + horizontal * step, position.y + vertical * step, planet);
 }
 
