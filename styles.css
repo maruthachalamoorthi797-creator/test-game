@@ -56,7 +56,7 @@ a {
 .top-bar,
 .bottom-bar,
 .mission-card,
-.planet-label {
+.station-label {
   z-index: 1;
 }
 
@@ -107,7 +107,7 @@ a {
 .eyebrow,
 .readout-heading,
 .shield-state,
-.planet-label,
+.station-label,
 .bottom-bar,
 .button-key {
   font-family: "DM Mono", monospace;
@@ -115,8 +115,15 @@ a {
 }
 
 .sector-label {
+  display: flex;
+  align-items: center;
   color: #8e9bb8;
   font-size: 10px;
+}
+
+.sector-label #burst-countdown {
+  margin-left: 14px;
+  color: #d4a777;
 }
 
 .live-dot,
@@ -223,8 +230,13 @@ h1 span {
   transition: width 180ms linear;
 }
 
-.planet-readout {
+.station-readout {
   margin-bottom: 20px;
+}
+
+.integrity-fill.damaged {
+  background: linear-gradient(90deg, #ff8c73, #f7c179);
+  box-shadow: 0 0 12px rgba(255, 140, 115, 0.42);
 }
 
 .impact-count {
@@ -298,10 +310,10 @@ h1 span {
   font-size: 8px;
 }
 
-.planet-label {
+.station-label {
   position: absolute;
-  top: 71%;
-  right: clamp(35px, 13vw, 200px);
+  top: 38%;
+  right: clamp(100px, 35vw, 450px);
   display: grid;
   grid-template-columns: 29px auto;
   align-items: center;
@@ -316,7 +328,7 @@ h1 span {
   background: #8eaeec;
 }
 
-.planet-label small {
+.station-label small {
   grid-column: 2;
   margin-top: 5px;
   color: #7785a5;
@@ -371,7 +383,7 @@ kbd {
     transform: translateY(-40%);
   }
 
-  .planet-label {
+  .station-label {
     display: none;
   }
 

@@ -10,6 +10,8 @@ const integrityFill = document.querySelector("#integrity-fill");
 const integrityValue = document.querySelector("#integrity-value");
 const integrityTrack = document.querySelector(".integrity-track");
 const deflectCount = document.querySelector("#deflect-count");
+const burstStatus = document.querySelector("#burst-status");
+const burstCountdown = document.querySelector("#burst-countdown");
 const missionMessage = document.querySelector(".mission-copy");
 const shieldState = document.querySelector("#shield-state");
 const shieldStateLabel = document.querySelector(".shield-state");
@@ -19,7 +21,13 @@ const buttonLabel = document.querySelector("#button-label");
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const stars = [];
 const particles = [];
+const hazards = [];
 const impacts = [];
+const burstPatterns = [
+  { name: "STREAM", count: 9 },
+  { name: "FAN", count: 11 },
+  { name: "SPIRAL", count: 13 },
+];
 const movementKeys = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
@@ -34,12 +42,14 @@ let width = 0;
 let height = 0;
 let pixelRatio = 1;
 let energy = 100;
-let planetIntegrity = 100;
+let stationIntegrity = 100;
 let deflectedRays = 0;
 let shieldEnabled = true;
 let shieldAnchor = null;
 let draggingShield = false;
 let lastFrame = 0;
+let burstNumber = 0;
+let burstTimer = 2200;
 
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
@@ -118,11 +128,20 @@ function getPlanetPosition() {
   };
 }
 
-function getSunPosition(planet) {
+function getSunPosition() {
   return {
     x: width * 1.06,
     y: height * 0.1,
     radius: Math.min(width, height) * 0.16,
+  };
+}
+
+function getStationPosition(planet) {
+  const compact = width < 700;
+  return {
+    x: planet.x - planet.radius * (compact ? 0.9 : 1.5),
+    y: planet.y - planet.radius * (compact ? 1.15 : 1.1),
+    radius: Math.min(18, planet.radius * 0.18),
   };
 }
 
@@ -132,7 +151,7 @@ function getShieldRadius(planet) {
 
 function getShieldPosition(planet) {
   if (!shieldAnchor) {
-    return { x: planet.x, y: planet.y };
+    return getStationPosition(planet);
   }
 
   const radius = getShieldRadius(planet);
@@ -154,10 +173,10 @@ function setShieldPosition(x, y, planet) {
   };
 }
 
-function getParticlePosition(particle, progress, planet, sun) {
+function getParticlePosition(particle, progress, station, sun) {
   return {
-    x: sun.x + (planet.x - sun.x) * progress,
-    y: sun.y + (planet.y - sun.y) * progress + particle.offset * height * 0.11,
+    x: sun.x + (station.x - sun.x) * progress,
+    y: sun.y + (station.y - sun.y) * progress + particle.offset * height * 0.11,
   };
 }
 
@@ -175,82 +194,181 @@ function segmentIntersectsCircle(start, end, center, radius) {
   return distanceX * distanceX + distanceY * distanceY <= radius * radius;
 }
 
-function resetParticle(particle) {
-  particle.progress = 0;
-  particle.offset = randomBetween(-1, 1);
-}
-
 function addImpact(position, type) {
   impacts.push({ x: position.x, y: position.y, age: 0, type });
 }
 
-function updateSolarParticles(delta, planet) {
-  const sun = getSunPosition(planet);
-  const shieldPosition = getShieldPosition(planet);
-  const shieldRadius = getShieldRadius(planet);
+function updateSolarParticles(delta) {
   const motionScale = reducedMotion ? 0.25 : 1;
 
   for (const particle of particles) {
-    const previousProgress = particle.progress;
-    let nextProgress = previousProgress + particle.speed * 0.0006 * delta * motionScale;
-    let segmentStartProgress = previousProgress;
-
-    if (nextProgress >= 1) {
-      nextProgress %= 1;
-      segmentStartProgress = nextProgress;
+    particle.progress += particle.speed * 0.0006 * delta * motionScale;
+    if (particle.progress >= 1) {
+      particle.progress %= 1;
       particle.offset = randomBetween(-1, 1);
-    }
-
-    particle.progress = nextProgress;
-    const start = getParticlePosition(particle, segmentStartProgress, planet, sun);
-    const end = getParticlePosition(particle, nextProgress, planet, sun);
-
-    if (shieldEnabled && segmentIntersectsCircle(start, end, shieldPosition, shieldRadius + particle.size)) {
-      addImpact(end, "shield");
-      deflectedRays += 1;
-      energy = Math.max(0, energy - 0.08);
-      if (energy === 0) {
-        shieldEnabled = false;
-        updateShieldControls();
-      }
-      resetParticle(particle);
-      continue;
-    }
-
-    if (planetIntegrity > 0 && segmentIntersectsCircle(start, end, planet, planet.radius + particle.size)) {
-      addImpact(end, "planet");
-      planetIntegrity = Math.max(0, planetIntegrity - 5);
-      missionMessage.textContent = planetIntegrity === 0
-        ? "Planet integrity depleted. Reposition the shield to stop incoming solar flares."
-        : `Solar impact detected. Planet integrity: ${planetIntegrity}%.`;
-      resetParticle(particle);
     }
   }
 }
 
-function drawSun(planet) {
-  const sun = getSunPosition(planet);
+function getHazardPosition(hazard, progress, station, sun) {
+  const directionX = station.x - sun.x;
+  const directionY = station.y - sun.y;
+  const distance = Math.hypot(directionX, directionY) || 1;
+  const normalX = -directionY / distance;
+  const normalY = directionX / distance;
+  const targetX = station.x + normalX * hazard.targetOffset;
+  const targetY = station.y + normalY * hazard.targetOffset;
+  const x = sun.x + hazard.originX + (targetX - sun.x - hazard.originX) * progress;
+  const y = sun.y + hazard.originY + (targetY - sun.y - hazard.originY) * progress;
+
+  if (hazard.pattern !== "SPIRAL") {
+    return { x, y };
+  }
+
+  const orbitRadius = hazard.orbitRadius * (1 - progress);
+  const angle = hazard.phase + progress * Math.PI * 6;
+  return {
+    x: x + Math.cos(angle) * orbitRadius,
+    y: y + Math.sin(angle) * orbitRadius,
+  };
+}
+
+function spawnSolarBurst() {
+  burstNumber += 1;
+  const pattern = burstPatterns[(burstNumber - 1) % burstPatterns.length];
+  const planet = getPlanetPosition();
+  const station = getStationPosition(planet);
+  const shieldRadius = getShieldRadius(planet);
+
+  burstStatus.textContent = `BURST ${String(burstNumber).padStart(2, "0")} / ${pattern.name}`;
+
+  for (let index = 0; index < pattern.count; index += 1) {
+    const spread = pattern.count === 1 ? 0 : (index / (pattern.count - 1)) * 2 - 1;
+    const targetScale = pattern.name === "FAN" ? 2.4 : pattern.name === "STREAM" ? 0.35 : 0.12;
+    const originScale = Math.min(width, height) * 0.025;
+    hazards.push({
+      pattern: pattern.name,
+      progress: randomBetween(0, 0.035) + (index / pattern.count) * 0.045,
+      targetOffset: spread * shieldRadius * targetScale,
+      originX: spread * originScale,
+      originY: randomBetween(-originScale, originScale),
+      phase: (index / pattern.count) * Math.PI * 2,
+      orbitRadius: shieldRadius * 1.8,
+      speed: randomBetween(0.00009, 0.00013),
+      size: randomBetween(2.5, pattern.name === "SPIRAL" ? 4.5 : 3.8),
+      alpha: randomBetween(0.72, 1),
+    });
+  }
+
+  burstTimer = Math.max(2400, 5200 - burstNumber * 180);
+}
+
+function updateSolarBurst(delta, station) {
+  burstTimer -= delta;
+  if (burstTimer <= 0) {
+    spawnSolarBurst();
+  }
+
+  burstCountdown.textContent = `T-${String(Math.ceil(burstTimer / 1000)).padStart(2, "0")}`;
+
+  const sun = getSunPosition();
+  const shieldPosition = getShieldPosition(getPlanetPosition());
+  const shieldRadius = getShieldRadius(getPlanetPosition());
+  const motionScale = reducedMotion ? 0.5 : 1;
+
+  for (let index = hazards.length - 1; index >= 0; index -= 1) {
+    const hazard = hazards[index];
+    const previousProgress = hazard.progress;
+    hazard.progress = Math.min(1, hazard.progress + hazard.speed * delta * motionScale);
+    const start = getHazardPosition(hazard, previousProgress, station, sun);
+    const end = getHazardPosition(hazard, hazard.progress, station, sun);
+
+    if (shieldEnabled && segmentIntersectsCircle(start, end, shieldPosition, shieldRadius + hazard.size)) {
+      addImpact(end, "shield");
+      deflectedRays += 1;
+      energy = Math.max(0, energy - 0.2);
+      if (energy === 0) {
+        shieldEnabled = false;
+        updateShieldControls();
+      }
+      hazards.splice(index, 1);
+      continue;
+    }
+
+    if (stationIntegrity > 0 && segmentIntersectsCircle(start, end, station, station.radius + hazard.size)) {
+      addImpact(end, "station");
+      stationIntegrity = Math.max(0, stationIntegrity - 6);
+      missionMessage.textContent = stationIntegrity === 0
+        ? "HELIOS-1 is critically damaged. Reposition the shield to intercept incoming bursts."
+        : `Solar burst impact. HELIOS-1 integrity: ${stationIntegrity}%.`;
+      hazards.splice(index, 1);
+      continue;
+    }
+
+    if (hazard.progress >= 1) {
+      hazards.splice(index, 1);
+    }
+  }
+}
+
+function getHazardColor(pattern) {
+  if (pattern === "FAN") {
+    return "255, 116, 126";
+  }
+  if (pattern === "SPIRAL") {
+    return "188, 135, 255";
+  }
+  return "255, 187, 142";
+}
+
+function drawHazards(station) {
+  const sun = getSunPosition();
+
+  for (const hazard of hazards) {
+    const position = getHazardPosition(hazard, hazard.progress, station, sun);
+    const previous = getHazardPosition(hazard, Math.max(0, hazard.progress - 0.018), station, sun);
+    const color = getHazardColor(hazard.pattern);
+
+    context.beginPath();
+    context.moveTo(previous.x, previous.y);
+    context.lineTo(position.x, position.y);
+    context.strokeStyle = `rgba(${color}, ${hazard.alpha * 0.65})`;
+    context.lineWidth = hazard.size * 1.25;
+    context.stroke();
+
+    context.beginPath();
+    context.arc(position.x, position.y, hazard.size, 0, Math.PI * 2);
+    context.fillStyle = `rgba(${color}, ${hazard.alpha})`;
+    context.shadowColor = `rgba(${color}, 0.8)`;
+    context.shadowBlur = hazard.size * 4;
+    context.fill();
+    context.shadowBlur = 0;
+  }
+}
+
+function drawSun(station) {
+  const sun = getSunPosition();
   const halo = context.createRadialGradient(sun.x, sun.y, sun.radius * 0.25, sun.x, sun.y, sun.radius * 2.5);
   halo.addColorStop(0, "rgba(255, 190, 122, 0.18)");
   halo.addColorStop(1, "rgba(255, 146, 104, 0)");
   context.fillStyle = halo;
-  context.fillRect(planet.x - planet.radius * 3, 0, width - planet.x + planet.radius * 3, height);
+  context.fillRect(station.x - station.radius * 12, 0, width - station.x + station.radius * 12, height);
 
-  const flareGradient = context.createLinearGradient(sun.x, sun.y, planet.x, planet.y);
+  const flareGradient = context.createLinearGradient(sun.x, sun.y, station.x, station.y);
   flareGradient.addColorStop(0, "rgba(255, 178, 115, 0.02)");
   flareGradient.addColorStop(0.72, "rgba(255, 158, 124, 0.025)");
   flareGradient.addColorStop(1, "rgba(255, 186, 143, 0.11)");
   context.beginPath();
   context.moveTo(sun.x, sun.y);
-  context.lineTo(planet.x, planet.y);
-  context.lineTo(planet.x + planet.radius * 0.8, planet.y + planet.radius * 2.7);
+  context.lineTo(station.x, station.y);
+  context.lineTo(station.x + station.radius * 8, station.y + station.radius * 12);
   context.lineTo(sun.x, sun.y + sun.radius * 0.75);
   context.closePath();
   context.fillStyle = flareGradient;
   context.fill();
 
   for (const particle of particles) {
-    const position = getParticlePosition(particle, particle.progress, planet, sun);
+    const position = getParticlePosition(particle, particle.progress, station, sun);
     context.beginPath();
     context.arc(position.x, position.y, particle.size, 0, Math.PI * 2);
     context.fillStyle = `rgba(255, 187, 142, ${particle.alpha * (0.3 + particle.progress * 0.7)})`;
@@ -348,6 +466,43 @@ function drawPlanet(planet) {
   context.restore();
 }
 
+function drawStation(station) {
+  const { x, y, radius } = station;
+
+  context.save();
+  context.translate(x, y);
+  context.rotate(-0.3);
+  context.fillStyle = "rgba(92, 179, 231, 0.82)";
+  context.strokeStyle = "rgba(179, 225, 255, 0.9)";
+  context.lineWidth = Math.max(0.7, radius * 0.055);
+
+  for (const side of [-1, 1]) {
+    const panelX = side * radius * 1.25;
+    context.fillRect(panelX - radius * 0.58, -radius * 0.28, radius * 1.16, radius * 0.56);
+    context.strokeRect(panelX - radius * 0.58, -radius * 0.28, radius * 1.16, radius * 0.56);
+    context.beginPath();
+    context.moveTo(panelX, -radius * 0.28);
+    context.lineTo(panelX, radius * 0.28);
+    context.stroke();
+  }
+
+  context.fillStyle = "#d7f1ff";
+  context.fillRect(-radius * 0.55, -radius * 0.48, radius * 1.1, radius * 0.96);
+  context.fillStyle = "#72c8f2";
+  context.fillRect(-radius * 0.22, -radius * 0.72, radius * 0.44, radius * 1.44);
+  context.beginPath();
+  context.moveTo(0, -radius * 0.72);
+  context.lineTo(radius * 0.72, -radius * 1.25);
+  context.stroke();
+  context.restore();
+
+  context.beginPath();
+  context.arc(x, y, radius * 2.5, 0, Math.PI * 2);
+  context.strokeStyle = "rgba(174, 223, 255, 0.32)";
+  context.lineWidth = 1;
+  context.stroke();
+}
+
 function updateEnergy(delta) {
   if (shieldEnabled) {
     energy = Math.max(0, energy - delta * 0.00065);
@@ -365,11 +520,12 @@ function updateEnergy(delta) {
   energyTrack.setAttribute("aria-valuenow", String(roundedEnergy));
 }
 
-function updatePlanetIntegrity() {
-  const roundedIntegrity = Math.round(planetIntegrity);
-  integrityFill.style.width = `${planetIntegrity}%`;
+function updateStationIntegrity() {
+  const roundedIntegrity = Math.round(stationIntegrity);
+  integrityFill.style.width = `${stationIntegrity}%`;
   integrityValue.textContent = `${roundedIntegrity}%`;
   integrityTrack.setAttribute("aria-valuenow", String(roundedIntegrity));
+  integrityFill.classList.toggle("damaged", stationIntegrity <= 40);
   deflectCount.textContent = String(deflectedRays).padStart(2, "0");
 }
 
@@ -456,15 +612,19 @@ window.addEventListener("resize", () => {
 function render(time) {
   const delta = lastFrame ? Math.min(time - lastFrame, 50) : 0;
   const planet = getPlanetPosition();
+  const station = getStationPosition(planet);
   const shieldPosition = getShieldPosition(planet);
   updateEnergy(delta);
-  updateSolarParticles(delta, planet);
+  updateSolarParticles(delta);
+  updateSolarBurst(delta, station);
   drawBackground(time);
-  drawSun(planet);
+  drawSun(station);
+  drawHazards(station);
   drawImpacts(delta);
   drawShield(shieldPosition, getShieldRadius(planet), time);
   drawPlanet(planet);
-  updatePlanetIntegrity();
+  drawStation(station);
+  updateStationIntegrity();
   lastFrame = time;
   window.requestAnimationFrame(render);
 }

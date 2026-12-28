@@ -10,20 +10,20 @@
   </head>
   <body>
     <main class="game-shell" aria-label="Solar Shield game">
-      <canvas id="space" aria-label="Interactive space field. Drag or use arrow keys or WASD to position the solar shield."></canvas>
+      <canvas id="space" aria-label="Solar bursts threaten HELIOS-1. Drag or use arrow keys or WASD to position the shield."></canvas>
 
       <header class="top-bar">
         <a class="brand" href="#" aria-label="Solar Shield home">
           <span class="brand-mark" aria-hidden="true">✦</span>
           <span>SOLAR<span class="brand-light">SHIELD</span></span>
         </a>
-        <div class="sector-label"><span class="live-dot"></span> SECTOR 01 <span class="separator">/</span> SOL SYSTEM</div>
+        <div class="sector-label"><span class="live-dot"></span><span id="burst-status">BURST SCANNING</span><span id="burst-countdown">T-02</span></div>
       </header>
 
       <section class="mission-card" aria-label="Mission status">
         <p class="eyebrow">MISSION 01 <span>·</span> DEFEND</p>
-        <h1>Protect the<br /><span>blue planet.</span></h1>
-        <p class="mission-copy">Drag across space to reposition the shield. Deflect solar flares before they reach the planet.</p>
+        <h1>Protect<br /><span>HELIOS-1.</span></h1>
+        <p class="mission-copy">Solar bursts are approaching. Reposition the shield to protect HELIOS-1.</p>
 
         <div class="shield-readout">
           <div class="readout-heading">
@@ -36,15 +36,15 @@
           <div class="shield-state"><span id="state-dot" class="state-dot"></span><span id="shield-state">SHIELD ACTIVE</span></div>
         </div>
 
-        <div class="planet-readout">
+        <div class="station-readout">
           <div class="readout-heading">
-            <span>PLANET INTEGRITY</span>
+            <span>STATION INTEGRITY</span>
             <span id="integrity-value">100%</span>
           </div>
-          <div class="integrity-track" role="progressbar" aria-label="Planet integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+          <div class="integrity-track" role="progressbar" aria-label="Station integrity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
             <div id="integrity-fill" class="integrity-fill"></div>
           </div>
-          <div class="impact-count">RAYS DEFLECTED <span id="deflect-count">0</span></div>
+          <div class="impact-count">HAZARDS DEFLECTED <span id="deflect-count">0</span></div>
         </div>
 
         <button id="shield-toggle" class="shield-button" type="button">
@@ -54,7 +54,7 @@
         </button>
       </section>
 
-      <div class="planet-label"><span class="label-line"></span><span>KEPLER-186F</span><small>HABITABLE ZONE</small></div>
+      <div class="station-label"><span class="label-line"></span><span>HELIOS-1</span><small>ORBITAL STATION</small></div>
 
       <footer class="bottom-bar">
         <span>FLIGHT SYSTEMS <span class="system-ok">● NOMINAL</span></span>
