@@ -286,6 +286,9 @@ function toggleSound() {
 
   if (soundEnabled) {
     startAudio();
+    if (soundEnabled && masterGain && audioContext) {
+      masterGain.gain.setTargetAtTime(0.7, audioContext.currentTime, 0.08);
+    }
   } else if (masterGain && audioContext) {
     masterGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.08);
   }
@@ -477,7 +480,7 @@ function setTutorialStep(step) {
   if (step === 1) {
     tutorialProgress.innerHTML = 'TRAINING PROTOCOL <span>02 / 04 · POSITIONING</span>';
     tutorialTitle.textContent = "Place the shield.";
-    tutorialCopy.textContent = "Keep the shield ring centered around HELIOS-1. Solar bursts arrive from the upper-right; move the field into their path while keeping the station inside it.";
+    tutorialCopy.textContent = "Keep the shield ring centered around HELIOS-1. Solar bursts arrive from the upper-right; move the field into their path while keeping the station inside it. Each interception costs energy, so switch the shield off between threats to recharge.";
     tutorialNext.textContent = "Start practice";
     return;
   }
@@ -485,7 +488,7 @@ function setTutorialStep(step) {
   if (step === 2) {
     tutorialProgress.innerHTML = 'TRAINING PROTOCOL <span>03 / 04 · PRACTICE</span>';
     tutorialTitle.textContent = "Intercept a small burst.";
-    tutorialCopy.textContent = `A slow stream is inbound. Keep the shield active and intercept 3 hazards (${tutorialDeflections}/3). Missed practice hits do not damage the station.`;
+    tutorialCopy.textContent = `A slow stream is inbound. Keep the shield active and intercept 3 hazards (${tutorialDeflections}/3). Each block costs energy; switch off between threats to recharge. Missed practice hits do not damage the station.`;
     tutorialNext.textContent = `Deflect hazards (${tutorialDeflections}/3)`;
     tutorialNext.disabled = true;
     burstStatus.textContent = "TRAINING / STREAM";
@@ -690,6 +693,7 @@ function winDefense() {
   pauseToggle.hidden = true;
   burstStatus.textContent = "HELIOS-1 SECURE";
   burstCountdown.textContent = "VICTORY";
+  updateGameStats(0);
   victoryScore.textContent = scoreValue.textContent;
   victoryTime.textContent = timerValue.textContent;
   victoryLevel.textContent = levelValue.textContent;
@@ -863,7 +867,7 @@ function updateSolarBurst(delta, station, training = false) {
       addImpact(end, "shield");
       deflectedRays += 1;
       const wavePressure = Math.min(Math.max(0, burstNumber - 1), 10);
-      energy = Math.max(0, energy - 0.2 - wavePressure * 0.025);
+      energy = Math.max(0, energy - 0.35 - wavePressure * 0.035);
       if (energy === 0) {
         setShieldPower(false);
       }
